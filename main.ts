@@ -1,41 +1,47 @@
-// The Houseplant's Complaint, One Line — remake entry program (Node 22, stdlib only).
-// Writes exactly one houseplant complaint line to
-// $MAKEFUN_OUTPUT_DIR/entry.txt, validates the competition gate
-// (UTF-8, 1-140 chars, not only whitespace, max 20 words, single line),
-// then reads the file back to verify byte-for-byte.
+// Remake entry for "The Houseplant's Complaint, One Line" on make.fun.
+// The whole program does one job: put a single complaint line into
+// entry.txt inside MAKEFUN_OUTPUT_DIR (or ./output when unset), prove
+// the file matches the gate, and stop. Node 22, standard library only.
+//
+// Gate summary: 1 to 140 characters, no more than 20 words, exactly
+// one line, plain ASCII, never blank.
+
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const ENTRY =
+const complaint =
   "You repotted your life three times this year; I am still in the starter pot.";
 
-const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? "output";
-mkdirSync(outDir, { recursive: true });
-const outPath = join(outDir, "entry.txt");
+function enforceGate(text) {
+  if (text.trim() === "") {
+    throw new Error("gate: blank entry");
+  }
+  if (text.length > 140) {
+    throw new Error("gate: entry longer than 140 characters");
+  }
+  if (/[\r\n]/.test(text)) {
+    throw new Error("gate: entry must stay on one line");
+  }
+  if (Buffer.byteLength(text, "utf8") !== text.length) {
+    throw new Error("gate: entry must be plain ASCII");
+  }
+  const words = text.trim().split(/\s+/);
+  if (words.length > 20) {
+    throw new Error("gate: entry longer than 20 words");
+  }
+  return words.length;
+}
 
-writeFileSync(outPath, ENTRY, "utf8");
+const targetDir = process.env.MAKEFUN_OUTPUT_DIR || "output";
+mkdirSync(targetDir, { recursive: true });
+const filePath = join(targetDir, "entry.txt");
+writeFileSync(filePath, complaint, "utf8");
 
-const written = readFileSync(outPath, "utf8");
-const byteLength = Buffer.byteLength(written, "utf8");
-const wordCount = written.trim().split(/\s+/).length;
-if (written.length < 1 || written.length > 140) {
-  throw new Error(`gate failed: entry is ${written.length} chars (need 1-140)`);
+const saved = readFileSync(filePath, "utf8");
+if (saved !== complaint) {
+  throw new Error("verify: saved bytes differ from the complaint");
 }
-if (byteLength !== written.length) {
-  throw new Error("gate failed: entry is not plain ASCII");
-}
-if (written.includes("\n") || written.includes("\r")) {
-  throw new Error("gate failed: entry is not a single line");
-}
-if (written.trim().length === 0) {
-  throw new Error("gate failed: entry is only whitespace");
-}
-if (wordCount > 20) {
-  throw new Error(`gate failed: entry is ${wordCount} words (need max 20)`);
-}
-if (written !== ENTRY) {
-  throw new Error("verification failed: file does not match the entry");
-}
+const totalWords = enforceGate(saved);
 console.log(
-  `entry written (${written.length} chars, ${byteLength} bytes, ${wordCount} words): ${written}`,
+  "ok: " + saved.length + " chars, " + totalWords + " words -> " + saved,
 );
